@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 AI 冠軍預測器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Titillium+Web:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #111827; /* 深灰藍背景 */
+        }
+        .f1-font {
+            font-family: 'Titillium Web', sans-serif;
+        }
+        .card {
+            background-color: #1F2937; /* 卡片背景色 */
+            border: 1px solid #374151; /* 卡片邊框色 */
+        }
+        .btn-predict {
+            background-color: #E10600; /* F1 紅色 */
+            color: white;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(225, 6, 0, 0.4);
+        }
+        .btn-predict:hover {
+            background-color: #FF1801;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(225, 6, 0, 0.5);
+        }
+        .btn-predict:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .loader {
+            border: 4px solid #4B5563; /* 灰色 */
+            border-top: 4px solid #E10600; /* F1 紅色 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .result-card {
+            border-left: 5px solid #E10600;
+        }
+        .confidence-bar-bg {
+            background-color: #374151;
+        }
+        .confidence-bar {
+            background: linear-gradient(90deg, #E10600, #FF6B6B);
+            transition: width 1s ease-out;
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div class="min-h-screen flex flex-col items-center justify-center p-4">
+        
+        <div class="w-full max-w-2xl mx-auto">
+            
+            <!-- Header -->
+            <header class="text-center mb-8">
+                <h1 class="f1-font text-5xl md:text-6xl font-black text-white tracking-wider">F1 AI PREDICTOR</h1>
+                <p class="text-gray-400 mt-2">使用 AI 分析數據，預測下一場分站冠軍</p>
+            </header>
+
+            <!-- Main Card -->
+            <div class="card rounded-2xl p-6 md:p-8 shadow-2xl">
+                
+                <!-- Step 1: Race Selection -->
+                <div>
+                    <label for="race-select" class="block text-sm font-medium text-gray-300 mb-2">1. 選擇一場比賽</label>
+                    <select id="race-select" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-red-500 focus:border-red-500 transition">
+                        <option value="monza">義大利大獎賽 (Monza)</option>
+                        <option value="spa">比利時大獎賽 (Spa-Francorchamps)</option>
+                        <option value="silverstone">英國大獎賽 (Silverstone)</option>
+                        <option value="monaco">摩納哥大獎賽 (Monaco)</option>
+                        <option value="suzuka">日本大獎賽 (Suzuka)</option>
+                    </select>
+                </div>
+
+                <!-- Step 2: Prediction Button -->
+                <div class="mt-6">
+                    <label class="block text-sm font-medium text-gray-300 mb-2">2. 獲取 AI 預測</label>
+                    <button id="predict-btn" class="btn-predict w-full f1-font text-xl font-bold rounded-lg px-4 py-3 tracking-widest">
+                        預 測 冠 軍
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Result Display -->
+            <div id="result-container" class="mt-8">
+                <!-- Loader -->
+                <div id="loader" class="hidden flex flex-col items-center justify-center card rounded-2xl p-8">
+                    <div class="loader"></div>
+                    <p class="mt-4 text-gray-400">AI 正在分析海量數據，請稍候...</p>
+                </div>
+
+                <!-- Error Message -->
+                <div id="error-message" class="hidden card rounded-2xl p-6 text-center text-red-400">
+                    <h3 class="font-bold text-lg">預測失敗</h3>
+                    <p id="error-text">發生未知錯誤，請稍後再試。</p>
+                </div>
+
+                <!-- Prediction Result -->
+                <div id="prediction-result" class="hidden">
+                    <div class="card rounded-2xl p-6 md:p-8">
+                        <h2 class="f1-font text-3xl font-bold text-center text-white border-b-2 border-gray-700 pb-4 mb-6">預測結果</h2>
+                        
+                        <!-- Podium -->
+                        <div class="grid grid-cols-3 gap-4 text-center mb-8">
+                            <!-- 2nd Place -->
+                            <div class="flex flex-col justify-end items-center">
+                                <p class="font-bold text-xl md:text-2xl" id="winner-p2">L. NORRIS</p>
+                                <div class="w-full h-24 md:h-32 bg-gray-500 rounded-t-lg flex items-center justify-center text-3xl font-black" style="background-color: #C0C0C0; color: #333;">2</div>
+                            </div>
+                             <!-- 1st Place -->
+                            <div class="flex flex-col justify-end items-center">
+                                <p class="font-bold text-2xl md:text-3xl" id="winner-p1">M. VERSTAPPEN</p>
+                                <div class="w-full h-32 md:h-40 bg-yellow-400 rounded-t-lg flex items-center justify-center text-4xl font-black" style="background-color: #FFD700; color: #333;">1</div>
+                            </div>
+                             <!-- 3rd Place -->
+                            <div class="flex flex-col justify-end items-center">
+                                <p class="font-bold text-xl md:text-2xl" id="winner-p3">C. LECLERC</p>
+                                <div class="w-full h-20 md:h-28 bg-yellow-600 rounded-t-lg flex items-center justify-center text-3xl font-black" style="background-color: #CD7F32; color: #333;">3</div>
+                            </div>
+                        </div>
+
+                        <!-- Confidence Level -->
+                        <div class="mb-6">
+                            <h3 class="font-bold text-lg mb-2">AI 信心指數</h3>
+                            <div class="confidence-bar-bg w-full rounded-full h-6">
+                                <div id="confidence-bar" class="confidence-bar h-6 rounded-full flex items-center justify-center text-sm font-bold text-white" style="width: 0%;">
+                                    <span id="confidence-text"></span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Analysis -->
+                        <div>
+                            <h3 class="font-bold text-lg mb-2">AI 深入分析</h3>
+                            <div id="analysis-text" class="result-card bg-gray-900 p-4 rounded-lg text-gray-300 space-y-3 leading-relaxed">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const predictBtn = document.getElementById('predict-btn');
+        const raceSelect = document.getElementById('race-select');
+        const loader = document.getElementById('loader');
+        const resultContainer = document.getElementById('prediction-result');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+
+        // 模擬的賽道特性和近期表現數據
+        const contextData = {
+            monza: "蒙札 (Monza) 賽道以其長直道和高速彎聞名，被稱為『速度聖殿』。這條賽道極度考驗引擎的馬力輸出和直線速度，輪胎磨耗相對較低。法拉利車隊在這裡有主場優勢，通常會帶來升級。紅牛車隊的直線速度一直很強勁。",
+            spa: "斯帕 (Spa-Francorchamps) 賽道是一條經典的高速賽道，擁有多樣化的彎道，包括著名的 Eau Rouge/Raidillon 上坡彎。賽道長度很長，天氣多變是最大變數。這條賽道考驗賽車的綜合性能，特別是空氣動力學效率。",
+            silverstone: "銀石 (Silverstone) 賽道擁有大量高速彎道，如 Maggots 和 Becketts，對賽車的底盤和空氣動力學性能要求極高。輪胎管理在這裡至關重要。梅賽德斯和紅牛近年來在此表現都很出色。",
+            monaco: "摩納哥 (Monaco) 是一條狹窄的街道賽，超車極其困難，因此排位賽成績至關重要。賽道要求高下壓力、靈活的轉向和車手的精準操控。法拉利車手 Charles Leclerc 在主場排位賽通常表現強勢，但正賽運氣不佳。",
+            suzuka: "鈴鹿 (Suzuka) 賽道以其獨特的『8』字形佈局和連續的『S』彎聞名，是車手們最喜愛的賽道之一。它全面考驗賽車的平衡性和車手的駕駛技巧。紅牛賽車在這裡的性能一直很突出。"
+        };
+        
+        const recentForm = "近期表現摘要：Max Verstappen 和 Red Bull 車隊持續展現統治級表現。McLaren 車隊的 Lando Norris 和 Oscar Piastri 近期進步神速，成為頒獎台的有力競爭者。Ferrari 車隊的 Charles Leclerc 和 Carlos Sainz 表現穩定，尤其在排位賽具備強大競爭力。Mercedes 車隊的 Lewis Hamilton 和 George Russell 則在努力追趕，賽車調校是關鍵。";
+
+        predictBtn.addEventListener('click', getPrediction);
+
+        async function getPrediction() {
+            // 1. UI Setup
+            predictBtn.disabled = true;
+            predictBtn.textContent = "預測中...";
+            resultContainer.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            const selectedRace = raceSelect.options[raceSelect.selectedIndex];
+            const raceName = selectedRace.textContent;
+            const raceKey = selectedRace.value;
+
+            // 2. Construct Prompt
+            const systemPrompt = `你是一位世界頂尖的 F1 賽事分析師。你的任務是根據提供的賽道特性、近期車手/車隊表現，以及你龐大的 F1 知識庫，為一場即將到來的比賽做出冠軍預測。
+            你的回答必須嚴格遵循指定的 JSON 格式，不得包含任何額外的文字或解釋。
+            分析內容必須專業、深入，並以繁體中文提供。`;
+            
+            const userQuery = `請預測 F1 ${raceName} 的比賽結果。
+            
+            賽道特性: ${contextData[raceKey]}
+            
+            近期總體表現: ${recentForm}
+            
+            請綜合以上資訊和你的專業知識，提供預測結果。`;
+
+            // 3. Define response schema
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    predictedWinner: { type: "STRING", description: "預測的冠軍車手全名" },
+                    confidenceLevel: { type: "NUMBER", description: "預測的信心指數 (0-100)" },
+                    analysis: { type: "STRING", description: "詳細的分析，解釋預測的原因，至少三點，使用 markdown 的項目符號格式。" },
+                    secondPlace: { type: "STRING", description: "預測的亞軍車手全名" },
+                    thirdPlace: { type: "STRING", description: "預測的季軍車手全名" }
+                },
+                required: ["predictedWinner", "confidenceLevel", "analysis", "secondPlace", "thirdPlace"]
+            };
+
+            // 4. API Call with retry logic
+            try {
+                const result = await makeApiCallWithRetry(systemPrompt, userQuery, schema);
+                if (result) {
+                    displayResult(result);
+                }
+            } catch (error) {
+                console.error('API call failed after retries:', error);
+                showError(`API 請求失敗: ${error.message}`);
+            } finally {
+                // 5. Reset UI
+                loader.classList.add('hidden');
+                predictBtn.disabled = false;
+                predictBtn.innerHTML = '預 測 冠 軍';
+            }
+        }
+
+        async function makeApiCallWithRetry(systemPrompt, userQuery, schema, retries = 3, delay = 1000) {
+            const apiKey = ""; // Canvas will provide this
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: schema,
+                    temperature: 0.7,
+                }
+            };
+            
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    const candidate = result.candidates?.[0];
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        // Successfully got the text, now parse it
+                        return JSON.parse(candidate.content.parts[0].text);
+                    } else {
+                        // Handle cases where the response structure is unexpected
+                        throw new Error("無效的 API 回應格式。");
+                    }
+
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed:`, error);
+                    if (i === retries - 1) throw error; // Last attempt, re-throw
+                    await new Promise(res => setTimeout(res, delay * Math.pow(2, i))); // Exponential backoff
+                }
+            }
+        }
+
+        function displayResult(data) {
+            document.getElementById('winner-p1').textContent = getLastName(data.predictedWinner);
+            document.getElementById('winner-p2').textContent = getLastName(data.secondPlace);
+            document.getElementById('winner-p3').textContent = getLastName(data.thirdPlace);
+            
+            const confidenceBar = document.getElementById('confidence-bar');
+            const confidenceText = document.getElementById('confidence-text');
+            const confidence = Math.round(data.confidenceLevel);
+            
+            // Animate confidence bar
+            setTimeout(() => {
+                confidenceBar.style.width = `${confidence}%`;
+                confidenceText.textContent = `${confidence}%`;
+            }, 100);
+
+            // Convert markdown list to HTML
+            const analysisHtml = data.analysis
+                .split('* ')
+                .filter(item => item.trim() !== '')
+                .map(item => `<p class="pl-2 border-l-2 border-gray-600">${item.trim()}</p>`)
+                .join('');
+            
+            document.getElementById('analysis-text').innerHTML = analysisHtml;
+
+            resultContainer.classList.remove('hidden');
+        }
+
+        function showError(message) {
+            errorText.textContent = message || "發生未知錯誤，請檢查您的網絡連線或稍後再試。";
+            errorMessage.classList.remove('hidden');
+        }
+
+        function getLastName(fullName) {
+            if (!fullName || typeof fullName !== 'string') return 'N/A';
+            const parts = fullName.trim().split(' ');
+            return parts[parts.length - 1].toUpperCase();
+        }
+
+    </script>
+</body>
+</html>
